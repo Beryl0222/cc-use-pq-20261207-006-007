@@ -20,6 +20,8 @@ import {concordance} from './library/concordance.js';
 import {releaseRegister,releaseHistory} from './edition/register.js';
 
 import {reconcile} from './review/reconcile.js';
+import {buildChecklist} from './quality/dual.js';
+import {adjudicate,dualMeasure,readChecklist,readLedger,supplement} from './quality/adjudicate.js';
 
 type Entry={args:string[];use:(input:unknown[])=>unknown};
 export const table={
@@ -54,6 +56,15 @@ export const table={
   register:{args:['台账','登记册','登记详情'],use:([desk,register,record])=>releaseRegister(readDesk(desk),register,record)},
   'release-history':{args:['登记册','版次条件'],use:([register,query])=>releaseHistory(register,query)},
   reconcile:{args:['原台账','另一份台账','合并登记'],use:([left,right,query])=>reconcile(readDesk(left),readDesk(right),query)},
+  'dual-checklist':{args:['台账','左侧锁定标注簿','右侧锁定标注簿','双标批次登记'],
+    use:([desk,left,right,query])=>buildChecklist(readDesk(desk),left,right,query)},
+  'dual-adjudicate':{args:['台账','双标核对清单','审核裁定'],
+    use:([desk,checklist,decision])=>adjudicate(readDesk(desk),readChecklist(checklist),decision)},
+  'dual-supplement':{args:['原台账','新台账','左侧补标标注簿','右侧补标标注簿','双标批次登记','原核对清单','原审核裁定'],
+    use:([oldDesk,desk,left,right,query,oldChecklist,ledger])=>
+      supplement(readDesk(oldDesk),readDesk(desk),left,right,query,readChecklist(oldChecklist),readLedger(ledger))},
+  'dual-measure':{args:['台账','双标核对清单','审核裁定'],
+    use:([desk,checklist,ledger])=>dualMeasure(readDesk(desk),readChecklist(checklist),readLedger(ledger))},
   gate:{args:['台账','人工标注','核验指标'],use:([desk,labels,policy])=>gate(readDesk(desk),labels,policy)}
 } satisfies Record<string,Entry>;
 export type Action=keyof typeof table;

@@ -31,6 +31,30 @@ npm start -- publish fully-reviewed.json publication-plan.json --out history-not
 
 发布计划示例为 `{"release":"first","mode":"companion","scene":"annotation"}`。单独发布戏剧字幕可使用 `mode: "drama"`。输出路径若已有不同内容，命令会退出并保留原文件。可去掉 `--out` 在终端查看 JSON。退出码 2 表示输入或状态校验未通过。
 
+## 双标核对与裁定
+
+两位编辑在互不可见的情况下各自锁定一份标注簿（在普通标注格式上增加 `annotator`、`locked:true`、`batch`）。双标流程只接受两位不同标注人、同批次且都已锁定的文档：
+
+```sh
+npm start -- dual-checklist desk.json left-book.json right-book.json '{"batch":"batch-dual-1"}' --out checklist.json
+npm start -- dual-adjudicate desk.json checklist.json adjudication.json --out ledger.json
+npm start -- dual-supplement old-desk.json new-desk.json left-book2.json right-book2.json '{"batch":"batch-dual-1"}' checklist.json ledger.json --out supplement.json
+npm start -- dual-measure desk.json checklist.json ledger.json
+```
+
+核对清单按同字幕且选区相交做一对一贪心配对，每条都保留双方的原文坐标，并分为四类：
+
+- `agreed`：关系五要素（类型、主体、对象、年份、事实性质）相同；仅跨度不同时 `reason` 为 `span-only`，完全同坐标时为 `null`。
+- `disputed`：双方都检查到同一关系但事实判断不同（如一方 `asserted`、一方 `question`），`reason` 指出分歧字段。
+- `single`：只被一方标注；再区分对方完全检查过却未标（`other-fully-checked`）与对方未检查该范围（`other-not-checked`）。
+- `ambiguous`：选区相交但关系身份不同（如不同人物）。重叠再宽也不会并成同一条事实。
+
+共同检查范围按字幕做原子区间切分，`gaps` 中每段标注 `left`、`right` 或双方共同覆盖。审核员在 `dual-adjudicate` 里逐条 `adopt`（关系与跨度必须原样取自双方标注之一，不可新造）或判 `insufficient`（现有文本不足以确认，不得附带关系或跨度）。
+
+补标时，只有某条目的原标注或字幕引用真的变化才会重开（`reopened` 给出变化的侧与类型）；否则旧裁定进入 `retained`。字幕原文变化即使坐标不变也按引用变化重开。
+
+`dual-measure` 只从“已裁定 adopt 且双方实际共同检查过”的部分计算精确率、召回率和 F1，并单列仍不能计入的范围与数量（待裁定、文本不足、单方标注、身份不可确认、未共同检查）。单方没检查的预测不计为抽错；预测与共同区有交集才进入精确率分母，但必须关系五要素完全一致才算命中，因此宽范围重叠无法把错误人物当成正确。
+
 ## 编辑回查
 
 | 命令 | 用途 |
@@ -41,6 +65,7 @@ npm start -- publish fully-reviewed.json publication-plan.json --out history-not
 | reader、subtitles、broadcast、cast-diff | 生成观众说明、字幕及比对播出版时间 |
 | register、release-history | 登记历史说明发布摘要并按版本对照 |
 | measure、gate、regression | 按已检查的人工标注范围核对提取效果 |
+| dual-checklist、dual-adjudicate、dual-supplement、dual-measure | 双标核对清单、逐条裁定、补标保留与双标指标 |
 | reconcile | 合并两份已核对的同一台账并报告回单冲突 |
 
 词语识别适用于本项目已登记的关系、纪年和别名。面对缺少证据或暂时无法解析的关系，编辑可查看疑点和原文，再决定如何补充材料。
